@@ -3,8 +3,7 @@ import io
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.oxml import OxmlElement, parse_xml
-from docx.oxml.ns import qn, nsdecls
+from docx.oxml import parse_xml
 
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
@@ -19,26 +18,19 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS for polished interface
+# Custom UI Styling
 st.markdown("""
 <style>
     .main-title {
         font-size: 2.2rem;
         font-weight: 700;
-        color: #1E293B;
+        color: #0F172A;
         margin-bottom: 0.2rem;
     }
     .sub-title {
         font-size: 1.05rem;
-        color: #64748B;
+        color: #475569;
         margin-bottom: 1.5rem;
-    }
-    .preview-card {
-        background-color: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-radius: 8px;
-        padding: 2rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
     }
     .stButton>button {
         border-radius: 6px;
@@ -47,7 +39,91 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Initialize Session State for dynamic entries
+# Theme Configurations
+THEMES = {
+    "Modern Navy": {
+        "primary_hex": "#1E3A8A",      # Navy Blue
+        "primary_rgb": (30, 58, 138),
+        "text_hex": "#1E293B",
+        "muted_hex": "#64748B",
+        "muted_rgb": (100, 116, 139),
+        "border_hex": "#1E3A8A",
+        "font_family_pdf": "Helvetica",
+        "font_family_pdf_bold": "Helvetica-Bold",
+        "font_family_css": "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+        "align": "center",
+        "align_enum": WD_ALIGN_PARAGRAPH.CENTER,
+        "ta_align": TA_CENTER,
+        "border_style": "single",
+        "uppercase_name": True
+    },
+    "Executive Slate": {
+        "primary_hex": "#0F172A",      # Deep Slate / Charcoal
+        "primary_rgb": (15, 23, 42),
+        "text_hex": "#1E293B",
+        "muted_hex": "#475569",
+        "muted_rgb": (71, 85, 105),
+        "border_hex": "#334155",
+        "font_family_pdf": "Helvetica",
+        "font_family_pdf_bold": "Helvetica-Bold",
+        "font_family_css": "'Helvetica Neue', Arial, sans-serif",
+        "align": "left",
+        "align_enum": WD_ALIGN_PARAGRAPH.LEFT,
+        "ta_align": TA_LEFT,
+        "border_style": "single",
+        "uppercase_name": True
+    },
+    "Emerald Professional": {
+        "primary_hex": "#065F46",      # Emerald Green
+        "primary_rgb": (6, 95, 70),
+        "text_hex": "#1F2937",
+        "muted_hex": "#4B5563",
+        "muted_rgb": (75, 85, 99),
+        "border_hex": "#065F46",
+        "font_family_pdf": "Helvetica",
+        "font_family_pdf_bold": "Helvetica-Bold",
+        "font_family_css": "'Segoe UI', Roboto, sans-serif",
+        "align": "center",
+        "align_enum": WD_ALIGN_PARAGRAPH.CENTER,
+        "ta_align": TA_CENTER,
+        "border_style": "single",
+        "uppercase_name": True
+    },
+    "Classic Academic (Serif)": {
+        "primary_hex": "#831843",      # Classic Burgundy / Maroon
+        "primary_rgb": (131, 24, 67),
+        "text_hex": "#111827",
+        "muted_hex": "#4B5563",
+        "muted_rgb": (75, 85, 99),
+        "border_hex": "#831843",
+        "font_family_pdf": "Times-Roman",
+        "font_family_pdf_bold": "Times-Bold",
+        "font_family_css": "Georgia, 'Times New Roman', serif",
+        "align": "center",
+        "align_enum": WD_ALIGN_PARAGRAPH.CENTER,
+        "ta_align": TA_CENTER,
+        "border_style": "single",
+        "uppercase_name": False
+    },
+    "Minimalist Monochrome": {
+        "primary_hex": "#18181B",      # Crisp Neutral Black
+        "primary_rgb": (24, 24, 27),
+        "text_hex": "#27272A",
+        "muted_hex": "#71717A",
+        "muted_rgb": (113, 113, 122),
+        "border_hex": "#E4E4E7",
+        "font_family_pdf": "Helvetica",
+        "font_family_pdf_bold": "Helvetica-Bold",
+        "font_family_css": "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+        "align": "left",
+        "align_enum": WD_ALIGN_PARAGRAPH.LEFT,
+        "ta_align": TA_LEFT,
+        "border_style": "single",
+        "uppercase_name": False
+    }
+}
+
+# Session State Initialization
 if "experiences" not in st.session_state:
     st.session_state.experiences = [
         {
@@ -86,10 +162,9 @@ if "certifications" not in st.session_state:
     ]
 
 
-def generate_docx(cv_data):
+def generate_docx(cv_data, theme):
     doc = Document()
     
-    # Page setup
     sections = doc.sections
     for section in sections:
         section.top_margin = Inches(0.7)
@@ -97,28 +172,29 @@ def generate_docx(cv_data):
         section.left_margin = Inches(0.75)
         section.right_margin = Inches(0.75)
 
-    primary_color = RGBColor(30, 58, 138)  # Deep Navy / Classic Slate
-    dark_gray = RGBColor(51, 51, 51)
-    muted_gray = RGBColor(100, 116, 139)
+    p_rgb = RGBColor(*theme["primary_rgb"])
+    m_rgb = RGBColor(*theme["muted_rgb"])
+    t_rgb = RGBColor(30, 41, 59)
 
-    # Header: Name
+    # Name Header
     name_para = doc.add_paragraph()
-    name_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run_name = name_para.add_run(cv_data["full_name"].upper())
+    name_para.alignment = theme["align_enum"]
+    display_name = cv_data["full_name"].upper() if theme["uppercase_name"] else cv_data["full_name"]
+    run_name = name_para.add_run(display_name)
     run_name.font.size = Pt(20)
     run_name.font.bold = True
-    run_name.font.color.rgb = primary_color
+    run_name.font.color.rgb = p_rgb
 
-    # Title / Headline
+    # Headline
     if cv_data["headline"]:
         title_para = doc.add_paragraph()
-        title_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        title_para.alignment = theme["align_enum"]
         run_title = title_para.add_run(cv_data["headline"])
-        run_title.font.size = Pt(12)
+        run_title.font.size = Pt(11.5)
         run_title.font.bold = True
-        run_title.font.color.rgb = dark_gray
+        run_title.font.color.rgb = t_rgb
 
-    # Contact Details line
+    # Contact Details
     contact_parts = []
     if cv_data["email"]: contact_parts.append(cv_data["email"])
     if cv_data["phone"]: contact_parts.append(cv_data["phone"])
@@ -129,11 +205,13 @@ def generate_docx(cv_data):
 
     if contact_parts:
         contact_para = doc.add_paragraph()
-        contact_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        contact_para.alignment = theme["align_enum"]
         run_contact = contact_para.add_run("  •  ".join(contact_parts))
         run_contact.font.size = Pt(9.5)
-        run_contact.font.color.rgb = muted_gray
+        run_contact.font.color.rgb = m_rgb
 
+    hex_clean = theme["primary_hex"].lstrip("#")
+    
     def add_section_header(title):
         h_para = doc.add_paragraph()
         h_para.paragraph_format.space_before = Pt(10)
@@ -141,15 +219,14 @@ def generate_docx(cv_data):
         h_run = h_para.add_run(title.upper())
         h_run.font.size = Pt(11.5)
         h_run.font.bold = True
-        h_run.font.color.rgb = primary_color
+        h_run.font.color.rgb = p_rgb
         
-        # Bottom border under section header
-        pBrd = parse_xml(r'<w:pBdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-                         r'<w:bottom w:val="single" w:sz="6" w:space="1" w:color="1E3A8A"/>'
-                         r'</w:pBdr>')
+        pBrd = parse_xml(f'<w:pBdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                         f'<w:bottom w:val="single" w:sz="6" w:space="1" w:color="{hex_clean}"/>'
+                         f'</w:pBdr>')
         h_para._p.get_or_add_pPr().append(pBrd)
 
-    # Professional Summary
+    # Summary
     if cv_data["summary"].strip():
         add_section_header("Professional Summary")
         p = doc.add_paragraph()
@@ -157,7 +234,7 @@ def generate_docx(cv_data):
         run_s = p.add_run(cv_data["summary"].strip())
         run_s.font.size = Pt(10)
 
-    # Work Experience
+    # Experience
     if cv_data["experiences"]:
         add_section_header("Work Experience")
         for exp in cv_data["experiences"]:
@@ -167,7 +244,6 @@ def generate_docx(cv_data):
             p.paragraph_format.space_before = Pt(4)
             p.paragraph_format.space_after = Pt(1)
             
-            # Job Title and Dates
             r1 = p.add_run(f"{exp['job_title']}")
             r1.font.bold = True
             r1.font.size = Pt(10.5)
@@ -186,7 +262,7 @@ def generate_docx(cv_data):
             if dates:
                 r3 = p.add_run(f" ({' - '.join(dates)})")
                 r3.font.size = Pt(9.5)
-                r3.font.color.rgb = muted_gray
+                r3.font.color.rgb = m_rgb
 
             if exp["description"].strip():
                 lines = exp["description"].strip().split("\n")
@@ -223,7 +299,7 @@ def generate_docx(cv_data):
             if edu["year"]:
                 r3 = p.add_run(f" ({edu['year']})")
                 r3.font.size = Pt(9.5)
-                r3.font.color.rgb = muted_gray
+                r3.font.color.rgb = m_rgb
 
             if edu["details"].strip():
                 dp = doc.add_paragraph()
@@ -269,7 +345,7 @@ def generate_docx(cv_data):
         rs = p.add_run(cv_data["skills"].strip())
         rs.font.size = Pt(10)
 
-    # Certifications & Awards
+    # Certifications
     if cv_data["certifications"]:
         valid_certs = [c["name"].strip() for c in cv_data["certifications"] if c["name"].strip()]
         if valid_certs:
@@ -286,7 +362,7 @@ def generate_docx(cv_data):
     return bio
 
 
-def generate_pdf(cv_data):
+def generate_pdf(cv_data, theme):
     bio = io.BytesIO()
     doc = SimpleDocTemplate(
         bio,
@@ -299,76 +375,76 @@ def generate_pdf(cv_data):
     
     styles = getSampleStyleSheet()
     
-    # Custom Palette
-    primary_color = colors.HexColor("#1E3A8A")  # Royal Navy
-    text_dark = colors.HexColor("#1E293B")
-    text_muted = colors.HexColor("#64748B")
-    line_color = colors.HexColor("#CBD5E1")
+    primary_c = colors.HexColor(theme["primary_hex"])
+    text_dark = colors.HexColor(theme["text_hex"])
+    text_muted = colors.HexColor(theme["muted_hex"])
 
-    # Typography styles
+    f_norm = theme["font_family_pdf"]
+    f_bold = theme["font_family_pdf_bold"]
+
     name_style = ParagraphStyle(
-        'CVName',
+        'ThemeCVName',
         parent=styles['Normal'],
-        fontName='Helvetica-Bold',
+        fontName=f_bold,
         fontSize=20,
         leading=24,
-        alignment=TA_CENTER,
-        textColor=primary_color
+        alignment=theme["ta_align"],
+        textColor=primary_c
     )
 
     headline_style = ParagraphStyle(
-        'CVHeadline',
+        'ThemeCVHeadline',
         parent=styles['Normal'],
-        fontName='Helvetica-Bold',
+        fontName=f_bold,
         fontSize=11,
         leading=14,
-        alignment=TA_CENTER,
+        alignment=theme["ta_align"],
         textColor=text_dark
     )
 
     contact_style = ParagraphStyle(
-        'CVContact',
+        'ThemeCVContact',
         parent=styles['Normal'],
-        fontName='Helvetica',
+        fontName=f_norm,
         fontSize=8.5,
         leading=11,
-        alignment=TA_CENTER,
+        alignment=theme["ta_align"],
         textColor=text_muted
     )
 
     section_style = ParagraphStyle(
-        'CVSection',
+        'ThemeCVSection',
         parent=styles['Normal'],
-        fontName='Helvetica-Bold',
+        fontName=f_bold,
         fontSize=11,
         leading=14,
-        textColor=primary_color,
+        textColor=primary_c,
         spaceBefore=10,
         spaceAfter=3
     )
 
     item_title_style = ParagraphStyle(
-        'CVItemTitle',
+        'ThemeCVItemTitle',
         parent=styles['Normal'],
-        fontName='Helvetica-Bold',
+        fontName=f_bold,
         fontSize=10,
         leading=13,
         textColor=text_dark
     )
 
     body_style = ParagraphStyle(
-        'CVBody',
+        'ThemeCVBody',
         parent=styles['Normal'],
-        fontName='Helvetica',
+        fontName=f_norm,
         fontSize=9.5,
         leading=13,
         textColor=text_dark
     )
 
     bullet_style = ParagraphStyle(
-        'CVBullet',
+        'ThemeCVBullet',
         parent=styles['Normal'],
-        fontName='Helvetica',
+        fontName=f_norm,
         fontSize=9,
         leading=12,
         leftIndent=15,
@@ -378,8 +454,9 @@ def generate_pdf(cv_data):
 
     story = []
 
-    # Header: Name
-    story.append(Paragraph(cv_data["full_name"].upper(), name_style))
+    # Header Name
+    display_name = cv_data["full_name"].upper() if theme["uppercase_name"] else cv_data["full_name"]
+    story.append(Paragraph(display_name, name_style))
     story.append(Spacer(1, 3))
 
     # Headline
@@ -402,7 +479,7 @@ def generate_pdf(cv_data):
 
     def add_pdf_section(title):
         story.append(Paragraph(title.upper(), section_style))
-        story.append(HRFlowable(width="100%", thickness=1, color=primary_color, spaceBefore=1, spaceAfter=5))
+        story.append(HRFlowable(width="100%", thickness=1, color=primary_c, spaceBefore=1, spaceAfter=5))
 
     # Summary
     if cv_data["summary"].strip():
@@ -419,7 +496,6 @@ def generate_pdf(cv_data):
                 if not exp["job_title"] and not exp["company"]:
                     continue
                 
-                # Title row table with Left Title/Company and Right Date
                 left_text = f"<b>{exp['job_title']}</b>"
                 if exp["company"]:
                     left_text += f" — <i>{exp['company']}</i>"
@@ -431,7 +507,7 @@ def generate_pdf(cv_data):
                     date_str = f"{exp['start_date']} - {exp['end_date']}"
 
                 title_p = Paragraph(left_text, item_title_style)
-                date_p = Paragraph(f"<font color='#64748B'>{date_str}</font>", ParagraphStyle('RightDate', parent=styles['Normal'], alignment=TA_RIGHT, fontSize=9, fontName='Helvetica'))
+                date_p = Paragraph(f"<font color='{theme['muted_hex']}'>{date_str}</font>", ParagraphStyle('RightDate', parent=styles['Normal'], fontName=f_norm, alignment=TA_RIGHT, fontSize=9))
                 
                 t = Table([[title_p, date_p]], colWidths=['75%', '25%'])
                 t.setStyle(TableStyle([
@@ -467,7 +543,7 @@ def generate_pdf(cv_data):
                     left_text += f", {edu['location']}"
 
                 title_p = Paragraph(left_text, item_title_style)
-                year_p = Paragraph(f"<font color='#64748B'>{edu['year']}</font>", ParagraphStyle('RightYear', parent=styles['Normal'], alignment=TA_RIGHT, fontSize=9, fontName='Helvetica'))
+                year_p = Paragraph(f"<font color='{theme['muted_hex']}'>{edu['year']}</font>", ParagraphStyle('RightYear', parent=styles['Normal'], fontName=f_norm, alignment=TA_RIGHT, fontSize=9))
                 
                 t = Table([[title_p, year_p]], colWidths=['80%', '20%'])
                 t.setStyle(TableStyle([
@@ -491,7 +567,7 @@ def generate_pdf(cv_data):
             for proj in valid_projs:
                 p_hdr = f"<b>{proj['name']}</b>"
                 if proj["role_tech"]:
-                    p_hdr += f" <font color='#64748B'>| <i>{proj['role_tech']}</i></font>"
+                    p_hdr += f" <font color='{theme['muted_hex']}'>| <i>{proj['role_tech']}</i></font>"
                 story.append(Paragraph(p_hdr, item_title_style))
                 
                 if proj["description"].strip():
@@ -527,7 +603,19 @@ def generate_pdf(cv_data):
 # ==========================================
 
 st.markdown("<div class='main-title'>📄 Professional CV / Resume Builder</div>", unsafe_allow_html=True)
-st.markdown("<div class='sub-title'>Craft standard ATS-friendly resumes and export effortlessly to DOCX and PDF</div>", unsafe_allow_html=True)
+st.markdown("<div class='sub-title'>Craft tailored resumes with multiple design themes and export effortlessly to DOCX & PDF</div>", unsafe_allow_html=True)
+
+# Top Bar / Design Picker
+with st.container():
+    st.markdown("### 🎨 Choose Resume Design Template")
+    theme_choice = st.selectbox(
+        "Design Theme",
+        options=list(THEMES.keys()),
+        index=0,
+        help="Select a design theme. Both live preview and exported DOCX & PDF will adapt to this styling."
+    )
+    selected_theme = THEMES[theme_choice]
+    st.markdown("---")
 
 col_editor, col_preview = st.columns([1.1, 0.9], gap="large")
 
@@ -630,7 +718,7 @@ with col_editor:
     with st.expander("⚡ Skills & Certifications", expanded=False):
         skills = st.text_area(
             "Skills (Categories, Tools, Frameworks)",
-            value="Languages & Frameworks: Python, Go, TypeScript, React, FastAP\nCloud & DevOps: AWS, Kubernetes, Docker, Terraform, CI/CD pipelines\nDatabases: PostgreSQL, Redis, MongoDB",
+            value="Languages & Frameworks: Python, Go, TypeScript, React, FastAPI\nCloud & DevOps: AWS, Kubernetes, Docker, Terraform, CI/CD pipelines\nDatabases: PostgreSQL, Redis, MongoDB",
             height=90
         )
         
@@ -645,7 +733,7 @@ with col_editor:
             st.session_state.certifications.append({"name": ""})
             st.rerun()
 
-# Build consolidated data dictionary
+# Data dictionary
 cv_data = {
     "full_name": full_name or "Your Name",
     "headline": headline,
@@ -665,20 +753,19 @@ cv_data = {
 
 # Live Preview & Export Column
 with col_preview:
-    st.subheader("📥 Export Documents")
+    st.subheader(f"📥 Export — {theme_choice}")
     
     clean_filename = "_".join(cv_data["full_name"].strip().split()) or "My_CV"
     
-    # Generate in-memory files
-    docx_file = generate_docx(cv_data)
-    pdf_file = generate_pdf(cv_data)
+    docx_file = generate_docx(cv_data, selected_theme)
+    pdf_file = generate_pdf(cv_data, selected_theme)
 
     dl_col1, dl_col2 = st.columns(2)
     with dl_col1:
         st.download_button(
             label="📄 Download DOCX (.docx)",
             data=docx_file,
-            file_name=f"{clean_filename}_CV.docx",
+            file_name=f"{clean_filename}_{theme_choice.replace(' ', '_')}.docx",
             mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             use_container_width=True,
             type="primary"
@@ -687,83 +774,87 @@ with col_preview:
         st.download_button(
             label="📑 Download PDF (.pdf)",
             data=pdf_file,
-            file_name=f"{clean_filename}_CV.pdf",
+            file_name=f"{clean_filename}_{theme_choice.replace(' ', '_')}.pdf",
             mime="application/pdf",
             use_container_width=True,
             type="secondary"
         )
 
     st.markdown("---")
-    st.subheader("👁️ Live Preview")
+    st.subheader(f"👁️ Live Preview ({theme_choice})")
     
-    # HTML formatted CV Preview
-    with st.container():
-        st.markdown(f"""
-        <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 25px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.06); color: #1E293B;">
-            <div style="text-align: center; border-bottom: 2px solid #1E3A8A; padding-bottom: 12px; margin-bottom: 16px;">
-                <h1 style="margin: 0; color: #1E3A8A; font-size: 24px; text-transform: uppercase; letter-spacing: 1px;">{cv_data['full_name']}</h1>
-                <div style="font-weight: 600; font-size: 14px; color: #334155; margin-top: 4px;">{cv_data['headline']}</div>
-                <div style="font-size: 11.5px; color: #64748B; margin-top: 6px;">
-                    {' • '.join([p for p in [cv_data['email'], cv_data['phone'], cv_data['location'], cv_data['linkedin'], cv_data['github']] if p])}
-                </div>
-            </div>
-            
-            {f'<div style="margin-bottom: 14px;"><h3 style="color: #1E3A8A; font-size: 13px; text-transform: uppercase; margin: 0 0 4px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Professional Summary</h3><p style="font-size: 12px; line-height: 1.5; margin: 0; color: #334155;">{cv_data["summary"]}</p></div>' if cv_data["summary"].strip() else ''}
-            
-            <div style="margin-bottom: 14px;">
-                <h3 style="color: #1E3A8A; font-size: 13px; text-transform: uppercase; margin: 0 0 6px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Experience</h3>
-                {''.join([f'''
-                <div style="margin-bottom: 8px;">
-                    <div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600;">
-                        <span>{exp['job_title']} <span style="font-weight: normal; font-style: italic; color: #475569;">— {exp['company']} {f"({exp['location']})" if exp.get('location') else ""}</span></span>
-                        <span style="font-size: 11px; color: #64748B;">{exp['start_date']} - {exp['end_date']}</span>
-                    </div>
-                    <div style="font-size: 11.5px; color: #334155; margin-top: 2px; padding-left: 12px;">
-                        {''.join([f'<div>• {line.strip().lstrip("•-* ")}</div>' for line in exp['description'].split(chr(10)) if line.strip()])}
-                    </div>
-                </div>
-                ''' for exp in cv_data['experiences'] if exp['job_title'] or exp['company']])}
-            </div>
+    # Styled HTML Preview
+    align_css = selected_theme["align"]
+    primary_color_css = selected_theme["primary_hex"]
+    font_fam_css = selected_theme["font_family_css"]
+    display_title = cv_data['full_name'].upper() if selected_theme['uppercase_name'] else cv_data['full_name']
 
-            <div style="margin-bottom: 14px;">
-                <h3 style="color: #1E3A8A; font-size: 13px; text-transform: uppercase; margin: 0 0 6px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Education</h3>
-                {''.join([f'''
-                <div style="margin-bottom: 6px;">
-                    <div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600;">
-                        <span>{edu['degree']} <span style="font-weight: normal; font-style: italic; color: #475569;">— {edu['institution']}</span></span>
-                        <span style="font-size: 11px; color: #64748B;">{edu['year']}</span>
-                    </div>
-                    {f'<div style="font-size: 11px; color: #475569; padding-left: 10px;">{edu["details"]}</div>' if edu["details"].strip() else ''}
-                </div>
-                ''' for edu in cv_data['educations'] if edu['degree'] or edu['institution']])}
+    st.markdown(f"""
+    <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 25px; font-family: {font_fam_css}; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.06); color: #1E293B;">
+        <div style="text-align: {align_css}; border-bottom: 2px solid {primary_color_css}; padding-bottom: 12px; margin-bottom: 16px;">
+            <h1 style="margin: 0; color: {primary_color_css}; font-size: 24px; letter-spacing: 0.5px;">{display_title}</h1>
+            <div style="font-weight: 600; font-size: 14px; color: #334155; margin-top: 4px;">{cv_data['headline']}</div>
+            <div style="font-size: 11.5px; color: {selected_theme['muted_hex']}; margin-top: 6px;">
+                {' • '.join([p for p in [cv_data['email'], cv_data['phone'], cv_data['location'], cv_data['linkedin'], cv_data['github']] if p])}
             </div>
-
-            {f'''
-            <div style="margin-bottom: 14px;">
-                <h3 style="color: #1E3A8A; font-size: 13px; text-transform: uppercase; margin: 0 0 6px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Projects</h3>
-                {''.join([f"""
-                <div style="margin-bottom: 6px;">
-                    <div style="font-size: 12px; font-weight: 600;">{proj['name']} <span style="font-size: 11px; font-weight: normal; color: #64748B;">| {proj['role_tech']}</span></div>
-                    <div style="font-size: 11.5px; color: #334155; padding-left: 10px;">{proj['description']}</div>
-                </div>
-                """ for proj in cv_data['projects'] if proj['name'].strip()])}
-            </div>
-            ''' if any(p['name'].strip() for p in cv_data['projects']) else ''}
-
-            {f'''
-            <div style="margin-bottom: 12px;">
-                <h3 style="color: #1E3A8A; font-size: 13px; text-transform: uppercase; margin: 0 0 4px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Key Skills</h3>
-                <div style="font-size: 11.5px; color: #334155; white-space: pre-line;">{cv_data["skills"]}</div>
-            </div>
-            ''' if cv_data["skills"].strip() else ''}
-
-            {f'''
-            <div style="margin-bottom: 8px;">
-                <h3 style="color: #1E3A8A; font-size: 13px; text-transform: uppercase; margin: 0 0 4px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Certifications</h3>
-                <div style="font-size: 11.5px; color: #334155; padding-left: 10px;">
-                    {''.join([f'<div>• {c["name"]}</div>' for c in cv_data['certifications'] if c['name'].strip()])}
-                </div>
-            </div>
-            ''' if any(c['name'].strip() for c in cv_data['certifications']) else ''}
         </div>
-        """, unsafe_allow_html=True)
+        
+        {f'<div style="margin-bottom: 14px;"><h3 style="color: {primary_color_css}; font-size: 13px; text-transform: uppercase; margin: 0 0 4px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Professional Summary</h3><p style="font-size: 12px; line-height: 1.5; margin: 0; color: #334155;">{cv_data["summary"]}</p></div>' if cv_data["summary"].strip() else ''}
+        
+        <div style="margin-bottom: 14px;">
+            <h3 style="color: {primary_color_css}; font-size: 13px; text-transform: uppercase; margin: 0 0 6px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Experience</h3>
+            {''.join([f'''
+            <div style="margin-bottom: 8px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600;">
+                    <span>{exp['job_title']} <span style="font-weight: normal; font-style: italic; color: #475569;">— {exp['company']} {f"({exp['location']})" if exp.get('location') else ""}</span></span>
+                    <span style="font-size: 11px; color: {selected_theme['muted_hex']};">{exp['start_date']} - {exp['end_date']}</span>
+                </div>
+                <div style="font-size: 11.5px; color: #334155; margin-top: 2px; padding-left: 12px;">
+                    {''.join([f'<div>• {line.strip().lstrip("•-* ")}</div>' for line in exp['description'].split(chr(10)) if line.strip()])}
+                </div>
+            </div>
+            ''' for exp in cv_data['experiences'] if exp['job_title'] or exp['company']])}
+        </div>
+
+        <div style="margin-bottom: 14px;">
+            <h3 style="color: {primary_color_css}; font-size: 13px; text-transform: uppercase; margin: 0 0 6px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Education</h3>
+            {''.join([f'''
+            <div style="margin-bottom: 6px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600;">
+                    <span>{edu['degree']} <span style="font-weight: normal; font-style: italic; color: #475569;">— {edu['institution']}</span></span>
+                    <span style="font-size: 11px; color: {selected_theme['muted_hex']};">{edu['year']}</span>
+                </div>
+                {f'<div style="font-size: 11px; color: #475569; padding-left: 10px;">{edu["details"]}</div>' if edu["details"].strip() else ''}
+            </div>
+            ''' for edu in cv_data['educations'] if edu['degree'] or edu['institution']])}
+        </div>
+
+        {f'''
+        <div style="margin-bottom: 14px;">
+            <h3 style="color: {primary_color_css}; font-size: 13px; text-transform: uppercase; margin: 0 0 6px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Projects</h3>
+            {''.join([f"""
+            <div style="margin-bottom: 6px;">
+                <div style="font-size: 12px; font-weight: 600;">{proj['name']} <span style="font-size: 11px; font-weight: normal; color: {selected_theme['muted_hex']};">| {proj['role_tech']}</span></div>
+                <div style="font-size: 11.5px; color: #334155; padding-left: 10px;">{proj['description']}</div>
+            </div>
+            """ for proj in cv_data['projects'] if proj['name'].strip()])}
+        </div>
+        ''' if any(p['name'].strip() for p in cv_data['projects']) else ''}
+
+        {f'''
+        <div style="margin-bottom: 12px;">
+            <h3 style="color: {primary_color_css}; font-size: 13px; text-transform: uppercase; margin: 0 0 4px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Key Skills</h3>
+            <div style="font-size: 11.5px; color: #334155; white-space: pre-line;">{cv_data["skills"]}</div>
+        </div>
+        ''' if cv_data["skills"].strip() else ''}
+
+        {f'''
+        <div style="margin-bottom: 8px;">
+            <h3 style="color: {primary_color_css}; font-size: 13px; text-transform: uppercase; margin: 0 0 4px 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 2px;">Certifications</h3>
+            <div style="font-size: 11.5px; color: #334155; padding-left: 10px;">
+                {''.join([f'<div>• {c["name"]}</div>' for c in cv_data['certifications'] if c['name'].strip()])}
+            </div>
+        </div>
+        ''' if any(c['name'].strip() for c in cv_data['certifications']) else ''}
+    </div>
+    """, unsafe_allow_html=True)
